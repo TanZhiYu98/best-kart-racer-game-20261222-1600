@@ -1,0 +1,12 @@
+{
+  "viewport": { "width": 1200, "height": 750 },
+  "format": "jpeg",
+  "quality": 88,
+  "max_bytes": 262144,
+  "shots": [
+    { "file": "01-fork.jpg", "query": "?replay=fork&tick=4199", "note": "sunhook GP Skiff, lap 2, mid tier-II drift 25 m before the sluice fork, Bubble held, replayed from the legal tape" },
+    { "file": "02-grid.jpg", "query": "?replay=grid&tick=250", "note": "brine grid, countdown lights, six karts on the line" },
+    { "file": "03-break.jpg", "query": "?replay=break&tick=4857", "note": "ember, trailing the pack near the merge with a Pulse in hand" },
+    { "file": "04-first.jpg", "query": "?replay=first&tick=9508", "note": "kite, crossing the line first" }
+  ]
+}
