@@ -95,6 +95,7 @@ export function createApp(canvas) {
       app.lastRow = applyFinish(app.champ, app.race);
     }
     app.resultsDone = true;
+    controls.clearPressed();
   }
 
   function handleInput() {
@@ -106,10 +107,14 @@ export function createApp(canvas) {
       if (act) onAction(act);
     }
     for (const code of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Space', 'KeyQ']) {
-      if (controls.takePressed(code) && app.screen === 'garage') {
+      if (!controls.takePressed(code)) continue;
+      if (app.screen === 'garage') {
         const r = garageKey(app.garage, code);
         if (r) onAction(r);
-      } else if (code === 'Enter' && app.screen === 'race' && app.resultsDone) onAction(app.champ && app.champ.over ? 'garage' : 'next');
+      } else if (code === 'Enter' && app.screen === 'race' && app.resultsDone && !app.replay) {
+        // an actual Enter keydown edge on the results screen; presses made during the race were cleared when it ended
+        onAction(app.champ && app.champ.over ? 'garage' : 'next');
+      }
     }
     if (controls.takePressed('Escape')) {
       if (app.screen === 'race' && !app.resultsDone) app.paused = !app.paused;

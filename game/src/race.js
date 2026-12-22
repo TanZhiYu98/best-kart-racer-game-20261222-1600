@@ -80,12 +80,14 @@ function resetKart(race, k) {
   const course = race.course;
   const g = k.lastGate === 0 ? course.stripe : course.gates[k.lastGate - 1];
   const h = Math.atan2(g.tz, g.tx);
-  k.x = g.x; k.z = g.z; k.h = h; k.vx = 0; k.vz = 0; k.steer = 0;
+  // an unarmed kart (start line not yet crossed) goes 6 m behind the stripe, so its first forward crossing arms the lap
+  const back = k.nextGate === 0 ? 6 : 0;
+  k.x = g.x - g.tx * back; k.z = g.z - g.tz * back; k.h = h; k.vx = 0; k.vz = 0; k.steer = 0;
   k.slide.on = false; k.slide.sign = 0; k.slide.valid = 0; k.slide.invalid = 0; k.slide.tier = 0;
   k.boost = 0; k.exitJet = false; k.permit = -1; k.spin = 0; k.lock = 180; k.stuck = 0;
   k.hint.edge = 'main'; k.hint.mi = -1; k.railTouch = false;
   k.loc = locate(course, k.x, k.z, k.hint, false);
-  k.legalS = g.s;
+  k.legalS = back ? (g.s - back + course.length) % course.length : g.s;
   race.events.push({ t: race.tick, type: 'reset', id: k.id, x: k.x, z: k.z });
 }
 
@@ -107,8 +109,12 @@ function checkKnockout(race) {
     const m = race.elimRound + 1;
     if (m > 5) break;
     const done = alive.filter((k) => k.lapsDone >= m);
-    if (done.length !== alive.length - 1) break;
-    const victim = alive.find((k) => k.lapsDone < m);
+    if (done.length < alive.length - 1) break;
+    let victim;
+    if (done.length === alive.length) {
+      // the last two crossed in the same tick: the later crossing fraction is dropped, an exact tie drops the higher id
+      victim = alive.slice().sort((a, b) => ((b.lapCrossAt || 0) - (a.lapCrossAt || 0)) || (b.id - a.id))[0];
+    } else victim = alive.find((k) => k.lapsDone < m);
     eliminateOne(race, victim);
     race.elimRound = m;
     const left = race.karts.filter((k) => !k.out && !k.finished);
@@ -187,6 +193,7 @@ function stepKart(race, k, inputs) {
       if (e.type === 'backwards') race.stats.backwards++;
       if (e.type === 'lap') {
         race.events.push({ t, type: 'lap', id: k.id, x: k.x, z: k.z });
+        k.lapCrossAt = t + e.frac; // sub-tick crossing time, used to split a simultaneous knockout finish
         if (k.lapsDone >= race.laps && race.mode.id !== 'knockout') {
           k.finished = true; k.finishTick = t; k.finishTime = (t + e.frac) / HZ;
           race.finishOrder.push(k.id);

@@ -9,6 +9,7 @@ import { planLine } from '../game/src/rivals.js';
 import { applyFinish, createChampionship, cupTracks, roundConfig, standings, startRound } from '../game/src/championship.js';
 import { AXES, countDistinctSetups, effectiveParams, signature } from '../game/src/setups.js';
 import { locate } from '../game/src/road.js';
+import { mix } from '../game/src/chase.js';
 import { check, finish, fx, placeAt, soloRace } from './lib.mjs';
 
 const IDLE = { steer: 0, throttle: 1, brake: 0, drift: false, fire: false };
@@ -221,6 +222,42 @@ const hold = (race, ticks, fn) => { for (let i = 0; i < ticks; i++) { race.tick+
   check('the last survivor is the winner and ranks first', race.results && race.results[0].id === winner.id);
   const lastDropFirst = new Set(race.elimOrder).size === 5;
   check('no kart is dropped twice', lastDropFirst);
+}
+
+// ---- colour mixing accepts its own output (nested mix must not go black)
+{
+  const inner = mix('#c9a06c', '#2a1d12', 0.16);
+  const nested = mix(inner, '#ffffff', 0.5);
+  const n = /rgb\((\d+),(\d+),(\d+)\)/.exec(nested);
+  check('nested mix() keeps its colour (no black planks)', !!n && Number(n[1]) > 150 && Number(n[2]) > 130 && Number(n[3]) > 100, nested);
+}
+
+// ---- reset before the start line, and a simultaneous knockout finish
+{
+  // an unarmed kart (nextGate 0) resets 6 m behind the stripe, so driving forward arms the lap normally
+  const race = soloRace({ track: 'sunhook', cls: 'skiff', item: 'jet', mode: 'gp', crew: 'breakers' });
+  const k = race.karts[0];
+  k.nextGate = 0; k.lastGate = 0; k.lapsDone = 0;
+  requestReset(race, k);
+  const st = race.course.stripe;
+  const behind = (k.x - st.x) * st.tx + (k.z - st.z) * st.tz;
+  check('reset before crossing the start puts the kart behind the stripe', Math.abs(behind + 6) < 0.01 && k.nextGate === 0, `${fx(behind, 2)} m along the stripe tangent`);
+  for (let i = 0; i < 400 && k.nextGate === 0; i++) stepRace(race, { 0: { steer: 0, throttle: 1, brake: 0, drift: false, fire: false } });
+  check('the first forward crossing after that reset arms the lap (nextGate 1, no lap lost)', k.nextGate === 1 && k.lapsDone === 0, `nextGate ${k.nextGate}, laps ${k.lapsDone}`);
+
+  // Knockout: the last two karts complete the lap in the same tick; the later crossing is dropped, a tie drops the higher id
+  for (const [a, b, dropped] of [[10.2, 10.6, 1], [10.7, 10.1, 0], [10.4, 10.4, 1]]) {
+    const r = createRace({ track: 'brine', cls: 'skiff', item: 'jet', mode: 'knockout', crew: 'breakers' }, 9);
+    r.tick = COUNTDOWN_TICKS + 10; r.phase = 'racing';
+    for (let i = 2; i < 6; i++) { r.karts[i].out = true; r.karts[i].outTick = 0; r.karts[i].parked = true; }
+    r.elimRound = 0;
+    r.karts[0].parked = true; r.karts[1].parked = true;
+    r.karts[0].lapsDone = 1; r.karts[0].lapCrossAt = a;
+    r.karts[1].lapsDone = 1; r.karts[1].lapCrossAt = b;
+    stepRace(r, null);
+    const loser = r.karts[dropped], winner = r.karts[1 - dropped];
+    check(`knockout simultaneous final two (${a} vs ${b}): kart ${dropped} is dropped, the other wins`, loser.out && winner.finished && !winner.out, `elimOrder ${r.elimOrder.join('')}`);
+  }
 }
 {
   const cfg = { track: 'ember', cls: 'tug', item: 'snare', mode: 'cup', crew: 'traders' };

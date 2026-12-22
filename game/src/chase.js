@@ -96,7 +96,12 @@ export function line3(ctx, cam, a, b, color, width) {
   ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
 }
 
+// Accepts '#rrggbb' and the 'rgb(r,g,b)' strings mix() itself returns, so mixes can be nested.
 function hex(c) {
+  if (c.charCodeAt(0) !== 35) {
+    const m = /rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(c);
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  }
   const n = parseInt(c.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
